@@ -15,6 +15,7 @@ import {
   type AccessState,
 } from '@/lib/enrollment/constants'
 import { getEnrollEligibility, type EnrollEligibility } from '@/lib/enrollment/eligibility'
+import { withCurriculumCompletion } from '@/lib/enrollment/curriculum-complete'
 import {
   CAREER_PROGRAM_TYPES,
   isFreeProgram,
@@ -638,15 +639,18 @@ export async function getStudentPortalData(options?: {
   phone = userRow?.phone ?? null
   profilePhotoUrl = userRow?.profile_photo_url ?? null
 
-  const enrollmentRows = rows.map((r) => ({
-    id: r.id,
-    course_id: r.course_id,
-    status: String(r.status),
-    access_starts_at: r.access_starts_at,
-    access_ends_at: r.access_ends_at,
-    program_type:
-      normalizeJoinedCourse(r.course as JoinedCourse | JoinedCourse[] | null)?.program_type ?? null,
-  }))
+  const enrollmentRows = await withCurriculumCompletion(
+    userId,
+    rows.map((r) => ({
+      id: r.id,
+      course_id: r.course_id,
+      status: String(r.status),
+      access_starts_at: r.access_starts_at,
+      access_ends_at: r.access_ends_at,
+      program_type:
+        normalizeJoinedCourse(r.course as JoinedCourse | JoinedCourse[] | null)?.program_type ?? null,
+    }))
+  )
   const enrollEligibility = getEnrollEligibility(enrollmentRows)
   const published = await getPublishedCourses(undefined, {
     programTypes: options?.catalogProgramType
