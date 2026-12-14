@@ -7,6 +7,7 @@ import { normalizeProgramType } from '@/lib/enrollment/program-types'
 import { normalizeCourseRow } from '@/lib/platform/courses'
 import { validateInstructorId } from '@/lib/admin/instructor-assignment'
 import { parseDefaultAccessDaysInput } from '@/lib/enrollment/access'
+import { parseMaxSeatsInput } from '@/lib/enrollment/seats'
 
 function normalizeCourse(row: Record<string, unknown>) {
   const normalized = normalizeCourseRow(row as Record<string, unknown> & { id: string; title: string })
@@ -82,6 +83,15 @@ function toCoursePayload(body: Record<string, unknown>, partial = false) {
     }
     update.default_access_days = accessDays.days
   }
+  if (!partial || body.max_seats !== undefined || body.maxSeats !== undefined) {
+    const maxSeats = parseMaxSeatsInput(
+      body.max_seats !== undefined ? body.max_seats : body.maxSeats
+    )
+    if (!maxSeats.ok) {
+      throw new Error(maxSeats.error)
+    }
+    update.max_seats = maxSeats.seats
+  }
   if (!partial || body.category_id !== undefined) update.category_id = body.category_id || null
   if (!partial || body.instructor_id !== undefined) {
     update.instructor_id =
@@ -115,6 +125,27 @@ async function updateCourseRecord(id: string, payload: Record<string, unknown>) 
   }
 
   return result
+}
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdminPermission(PERMISSIONS.LEARNING_PROGRAMS)
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
+    }
+
+    const { id } = await params
+    const { data, error } = await supabaseAdmin.from('courses').select('*').eq('id', id).maybeSingle()
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!data) return NextResponse.json({ error: 'Programme not found' }, { status: 404 })
+    return NextResponse.json(normalizeCourse(data as Record<string, unknown>))
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to load course'
+    return NextResponse.json({ error: message }, { status: 403 })
+  }
 }
 
 export async function PATCH(

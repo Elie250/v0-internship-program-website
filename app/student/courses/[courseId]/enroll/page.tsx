@@ -10,6 +10,8 @@ import { CheckCircle2, AlertCircle } from 'lucide-react'
 import { isFreeProgram, PROGRAM_TYPE_LABELS, CAREER_PROGRAM_TYPES } from '@/lib/enrollment/program-types'
 import { loadActivePackagesForPublishedCourse } from '@/lib/admin/course-packages'
 import { cataloguePriceLabel } from '@/lib/enrollment/packages'
+import { COHORT_FULL_MESSAGE, isCohortFull } from '@/lib/enrollment/seats'
+import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export default async function StudentCourseEnrollPage({
   params,
@@ -37,11 +39,23 @@ export default async function StudentCourseEnrollPage({
   }
 
   const catalogItem = portal.data.catalogCourses.find((c) => c.id === courseId)
-  const canEnroll = catalogItem?.action === 'enroll' || catalogItem?.action === 'retry'
-  const blockReason =
+  let canEnroll = catalogItem?.action === 'enroll' || catalogItem?.action === 'retry'
+  let blockReason =
     catalogItem?.statusNote ??
     portal.data.enrollEligibility.reason ??
     'You cannot enroll in this course right now.'
+
+  if (canEnroll && course.max_seats && supabaseAdmin) {
+    const { count } = await supabaseAdmin
+      .from('course_enrollments')
+      .select('*', { count: 'exact', head: true })
+      .eq('course_id', courseId)
+      .eq('status', 'admitted')
+    if (isCohortFull(course.max_seats, count ?? 0)) {
+      canEnroll = false
+      blockReason = COHORT_FULL_MESSAGE
+    }
+  }
 
   const userName =
     [portal.data.user.firstName, portal.data.user.lastName].filter(Boolean).join(' ') ||

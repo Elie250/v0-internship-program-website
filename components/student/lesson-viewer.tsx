@@ -27,6 +27,12 @@ type LessonViewerProps = {
   onProgress?: (completed: boolean, meta?: { watchPercent: number; timeSpentSeconds: number }) => void
   onHeartbeat?: (meta: { watchPercent: number; elapsedSeconds: number }) => void
   progressSaving?: boolean
+  /**
+   * Staff full-page preview: skip student progress/checkpoint APIs and grade
+   * checkpoints locally when previewCheckpointKey is provided.
+   */
+  previewMode?: boolean
+  previewCheckpointKey?: Record<string, { correctChoiceId: string; hint: string }>
 }
 
 export function LessonViewer({
@@ -37,10 +43,12 @@ export function LessonViewer({
   onProgress,
   onHeartbeat,
   progressSaving = false,
+  previewMode = false,
+  previewCheckpointKey,
 }: LessonViewerProps) {
   const [timeSpentSeconds, setTimeSpentSeconds] = useState(0)
   const [watchPercent, setWatchPercent] = useState(0)
-  const [progressLoaded, setProgressLoaded] = useState(false)
+  const [progressLoaded, setProgressLoaded] = useState(previewMode)
   const [clearedCheckpointIds, setClearedCheckpointIds] = useState<string[]>([])
   const [checkpointHints, setCheckpointHints] = useState<Record<string, string>>({})
   const [checkpointError, setCheckpointError] = useState('')
@@ -70,6 +78,18 @@ export function LessonViewer({
     : watchPercent
 
   useEffect(() => {
+    if (previewMode) {
+      setProgressLoaded(true)
+      setTimeSpentSeconds(0)
+      setWatchPercent(0)
+      syncRefs(0, 0)
+      setClearedCheckpointIds([])
+      setCheckpointHints({})
+      setCheckpointError('')
+      openedAt.current = Date.now()
+      return
+    }
+
     let cancelled = false
     setProgressLoaded(false)
     openedAt.current = Date.now()
@@ -119,10 +139,10 @@ export function LessonViewer({
     return () => {
       cancelled = true
     }
-  }, [courseId, lesson.id, syncRefs])
+  }, [courseId, lesson.id, previewMode, syncRefs])
 
   const flushHeartbeat = useCallback(() => {
-    if (!onHeartbeat) return
+    if (previewMode || !onHeartbeat) return
     const elapsed = Math.min(
       20,
       Math.max(1, Math.floor((Date.now() - openedAt.current) / 1000))
@@ -144,14 +164,14 @@ export function LessonViewer({
       watchPercent: trackWatchByTime ? nextWatch : watchPercentRef.current,
       elapsedSeconds: elapsed,
     })
-  }, [trackWatchByTime, onHeartbeat, syncRefs])
+  }, [previewMode, trackWatchByTime, onHeartbeat, syncRefs])
 
   useEffect(() => {
-    if (!onHeartbeat || !progressLoaded) return
+    if (previewMode || !onHeartbeat || !progressLoaded) return
 
     const id = window.setInterval(flushHeartbeat, 5000)
     return () => window.clearInterval(id)
-  }, [flushHeartbeat, onHeartbeat, progressLoaded, lesson.id])
+  }, [flushHeartbeat, onHeartbeat, progressLoaded, previewMode, lesson.id])
 
   const updateWatchFromVideo = useCallback(() => {
     const video = videoRef.current
@@ -168,6 +188,34 @@ export function LessonViewer({
     setSubmittingCheckpointId(blockId)
     setCheckpointError('')
     try {
+      if (previewMode) {
+        const answer = previewCheckpointKey?.[blockId]
+        if (!answer) {
+          setCheckpointError('Checkpoint answer key is unavailable in preview.')
+          return
+        }
+        const trimmed = choiceId.trim()
+        if (!trimmed) {
+          setCheckpointError('Choose an answer')
+          return
+        }
+        if (trimmed === answer.correctChoiceId) {
+          setClearedCheckpointIds((current) =>
+            current.includes(blockId) ? current : [...current, blockId]
+          )
+          setCheckpointHints((current) => {
+            const next = { ...current }
+            delete next[blockId]
+            return next
+          })
+        } else if (answer.hint.trim()) {
+          setCheckpointHints((current) => ({ ...current, [blockId]: answer.hint }))
+        } else {
+          setCheckpointError('Incorrect — try again.')
+        }
+        return
+      }
+
       const res = await fetch('/api/student/lesson-checkpoints', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -369,7 +417,7 @@ export function LessonViewer({
             <Icon className="h-5 w-5 text-[var(--brand-navy)] shrink-0" />
             {lesson.title}
           </CardTitle>
-          {onProgress ? (
+          {!previewMode && onProgress ? (
             <div className="text-right space-y-1">
               <Button
                 type="button"
@@ -401,7 +449,7 @@ export function LessonViewer({
             </div>
           ) : null}
         </div>
-        {!completed && isVideo && progressLoaded ? (
+        {!previewMode && !completed && isVideo && progressLoaded ? (
           <div className="mt-3 space-y-1">
             <div className="flex justify-between text-xs text-slate-600">
               <span>Watch progress</span>
@@ -411,7 +459,8 @@ export function LessonViewer({
           </div>
         ) : null}
         <p className="text-xs text-slate-500 sr-only">
-          Course {courseId}, enrollment {enrollmentId}
+          Course {courseId}
+          {previewMode ? ', staff preview' : `, enrollment ${enrollmentId}`}
         </p>
       </CardHeader>
       <CardContent className="space-y-6 pt-4">

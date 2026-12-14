@@ -2,16 +2,52 @@
 const MAX_RICH_TEXT_FIELD = 12_000
 
 export const LESSON_RICH_TEXT_CLASSNAME = [
-  'text-sm leading-7 text-slate-700',
-  '[&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-slate-900 [&_h2]:pt-2 [&_h2]:mb-2',
-  '[&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-slate-900 [&_h3]:pt-1 [&_h3]:mb-2',
+  'text-base leading-7 text-slate-800',
+  '[&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-slate-900 [&_h2]:pt-2 [&_h2]:mb-2',
+  '[&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-slate-900 [&_h3]:pt-1 [&_h3]:mb-2',
   '[&_p]:mb-3 [&_p:last-child]:mb-0',
-  '[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:ml-5 [&_ol]:ml-5 [&_ul]:mb-3 [&_ol]:mb-3',
-  '[&_li]:my-1',
+  '[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:ml-5 [&_ol]:ml-5 [&_ul]:mb-3 [&_ol]:mb-3 [&_ul]:space-y-1.5 [&_ol]:space-y-1.5',
+  '[&_li]:my-0.5 [&_li]:leading-7',
   '[&_a]:text-[var(--brand-navy)] [&_a]:underline [&_a]:underline-offset-2',
   '[&_strong]:font-semibold [&_em]:italic [&_u]:underline',
   '[&_sub]:text-[0.75em] [&_sup]:text-[0.75em]',
 ].join(' ')
+
+export type PlainLessonTextSegment =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'ul'; items: string[] }
+  | { kind: 'ol'; items: string[] }
+
+const BULLET_LINE = /^(?:[•·\-–—]|\*)\s+(.*)$/
+const NUMBERED_LINE = /^(\d+)[.)]\s+(.*)$/
+
+/** Split plain lesson text into paragraphs and true consecutive list runs only. */
+export function segmentPlainLessonText(text: string): PlainLessonTextSegment[] {
+  const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
+  const segments: PlainLessonTextSegment[] = []
+
+  for (const paragraph of paragraphs) {
+    const lines = paragraph.split('\n').map((line) => line.trimEnd())
+    const nonEmpty = lines.filter((line) => line.trim().length > 0)
+    if (nonEmpty.length >= 2 && nonEmpty.every((line) => BULLET_LINE.test(line.trim()))) {
+      segments.push({
+        kind: 'ul',
+        items: nonEmpty.map((line) => line.trim().replace(BULLET_LINE, '$1').trim()),
+      })
+      continue
+    }
+    if (nonEmpty.length >= 2 && nonEmpty.every((line) => NUMBERED_LINE.test(line.trim()))) {
+      segments.push({
+        kind: 'ol',
+        items: nonEmpty.map((line) => line.trim().replace(NUMBERED_LINE, '$2').trim()),
+      })
+      continue
+    }
+    segments.push({ kind: 'paragraph', text: paragraph })
+  }
+
+  return segments
+}
 
 const ALLOWED_TAGS = new Set(['p', 'h2', 'h3', 'strong', 'em', 'u', 'ol', 'ul', 'li', 'br', 'sub', 'sup', 'a'])
 const VOID_TAGS = new Set(['br'])

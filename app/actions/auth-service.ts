@@ -209,12 +209,12 @@ export async function loginUser(
 
     const trimmedEmail = email.trim()
 
-    const { data: user, error } = await supabaseAdmin
+    const loginRoles = role === 'student' ? ['student', 'registered'] : [role]
+    const { data: matches, error } = await supabaseAdmin
       .from('users')
       .select('id, email, role, first_name, last_name, status, password_hash, permissions, totp_enabled, totp_secret')
       .ilike('email', trimmedEmail)
-      .eq('role', role)
-      .maybeSingle()
+      .in('role', loginRoles)
 
     if (error) {
       const hint = error.code === 'PGRST125' ? pgrst125Hint() : ''
@@ -226,6 +226,11 @@ export async function loginUser(
             : 'Unable to sign in right now. Please try again.',
       }
     }
+
+    const user =
+      (matches ?? []).find((row) => row.role === role) ??
+      (role === 'student' ? (matches ?? []).find((row) => row.role === 'registered') : undefined) ??
+      null
 
     if (!user) {
       const { data: sameEmailUsers } = await supabaseAdmin

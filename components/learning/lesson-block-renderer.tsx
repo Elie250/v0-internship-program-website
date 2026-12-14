@@ -5,7 +5,11 @@ import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import type { LessonBlock, StudentLessonBlock } from '@/lib/learning/lesson-blocks'
 import { codeLanguageLabel } from '@/lib/learning/lesson-code-languages'
-import { LESSON_RICH_TEXT_CLASSNAME, sanitizeLessonHtml } from '@/lib/learning/lesson-html'
+import {
+  LESSON_RICH_TEXT_CLASSNAME,
+  sanitizeLessonHtml,
+  segmentPlainLessonText,
+} from '@/lib/learning/lesson-html'
 import { renderLessonMath } from '@/lib/learning/lesson-math'
 import {
   canPlayAsNativeVideo,
@@ -47,14 +51,34 @@ function RichText({ text, html }: { text: string; html?: string }) {
     )
   }
 
-  const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
+  const segments = segmentPlainLessonText(text)
   return (
-    <div className="space-y-3">
-      {paragraphs.map((paragraph, index) => (
-        <p key={index} className="text-sm leading-7 text-slate-700 whitespace-pre-wrap">
-          {paragraph}
-        </p>
-      ))}
+    <div className={cn(LESSON_RICH_TEXT_CLASSNAME, 'space-y-3')}>
+      {segments.map((segment, index) => {
+        if (segment.kind === 'ul') {
+          return (
+            <ul key={index} className="list-disc ml-5 space-y-1.5">
+              {segment.items.map((item, itemIndex) => (
+                <li key={itemIndex}>{item}</li>
+              ))}
+            </ul>
+          )
+        }
+        if (segment.kind === 'ol') {
+          return (
+            <ol key={index} className="list-decimal ml-5 space-y-1.5">
+              {segment.items.map((item, itemIndex) => (
+                <li key={itemIndex}>{item}</li>
+              ))}
+            </ol>
+          )
+        }
+        return (
+          <p key={index} className="whitespace-pre-wrap">
+            {segment.text}
+          </p>
+        )
+      })}
     </div>
   )
 }
@@ -148,7 +172,7 @@ function YouTubeEmbed({ block }: { block: Extract<LessonBlock, { type: 'youtube'
         />
       </div>
       {block.caption?.trim() ? (
-        <figcaption className="text-xs text-slate-600 text-center">{block.caption}</figcaption>
+        <figcaption className="text-sm leading-6 text-slate-600 text-center">{block.caption}</figcaption>
       ) : null}
     </figure>
   )
@@ -170,20 +194,29 @@ function CheckpointView({
   const [choiceId, setChoiceId] = useState(block.choices[0]?.id ?? '')
 
   return (
-    <section className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 space-y-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">Checkpoint</p>
-      <p className="text-sm font-medium text-slate-900">{block.question}</p>
-      <fieldset className="space-y-2" disabled={passed || !onSubmit || submitting}>
+    <section className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 sm:p-5 space-y-4">
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">Checkpoint</p>
+        <p className="text-base font-semibold text-slate-900 leading-7">{block.question}</p>
+        <p className="text-sm text-slate-600">Choose one answer, then check it before continuing.</p>
+      </div>
+      <fieldset className="space-y-2.5" disabled={passed || !onSubmit || submitting}>
         <legend className="sr-only">Answer choices</legend>
         {block.choices.map((choice) => (
-          <label key={choice.id} className="flex items-start gap-2 text-sm text-slate-800">
+          <label
+            key={choice.id}
+            className={cn(
+              'flex items-start gap-3 rounded-md border border-amber-200/80 bg-white px-3 py-2.5 text-base leading-7 text-slate-800',
+              choiceId === choice.id && 'border-[var(--brand-navy)]/40 ring-1 ring-[var(--brand-navy)]/20'
+            )}
+          >
             <input
               type="radio"
               name={`checkpoint-${block.id}`}
               value={choice.id}
               checked={choiceId === choice.id}
               onChange={() => setChoiceId(choice.id)}
-              className="mt-0.5"
+              className="mt-1.5"
             />
             <span>{choice.text}</span>
           </label>
@@ -205,7 +238,7 @@ function CheckpointView({
               {submitting ? 'Checking…' : 'Check answer'}
             </Button>
           ) : (
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-500">
               Students must answer this question to continue.
               {block.gate === 'lesson' ? ' Passing it is also required before the next lesson.' : ''}
             </p>
@@ -377,9 +410,9 @@ function BlockView({
   switch (block.type) {
     case 'heading':
       return block.level === 3 ? (
-        <h3 className="text-base font-semibold text-slate-900 pt-2">{block.text}</h3>
+        <h3 className="text-lg font-semibold text-slate-900 pt-2">{block.text}</h3>
       ) : (
-        <h2 className="text-lg font-semibold text-slate-900 pt-2">{block.text}</h2>
+        <h2 className="text-xl font-semibold text-slate-900 pt-2">{block.text}</h2>
       )
     case 'rich_text':
       return <RichText text={block.text} html={block.html} />
@@ -392,7 +425,7 @@ function BlockView({
             : 'border-[var(--brand-navy)]/20 bg-[var(--brand-navy)]/5 text-slate-800'
       const label = block.tone === 'warning' ? 'Note' : block.tone === 'tip' ? 'Tip' : 'Info'
       return (
-        <aside className={cn('rounded-lg border px-4 py-3 text-sm leading-6', toneClass)}>
+        <aside className={cn('rounded-lg border px-4 py-3 text-base leading-7', toneClass)}>
           <p className="font-medium mb-1">{label}</p>
           <p className="whitespace-pre-wrap">{block.text}</p>
         </aside>
@@ -403,7 +436,7 @@ function BlockView({
       return (
         <figure className="space-y-2">
           {block.type === 'diagram' && block.title?.trim() ? (
-            <p className="text-sm font-semibold text-slate-900">{block.title}</p>
+            <p className="text-base font-semibold text-slate-900">{block.title}</p>
           ) : null}
           <div className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
             <Image
@@ -420,7 +453,7 @@ function BlockView({
             />
           </div>
           {block.caption ? (
-            <figcaption className="text-xs text-slate-600 text-center">{block.caption}</figcaption>
+            <figcaption className="text-sm leading-6 text-slate-600 text-center">{block.caption}</figcaption>
           ) : null}
         </figure>
       )

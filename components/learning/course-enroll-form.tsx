@@ -187,8 +187,13 @@ export function CourseEnrollForm({
       <EnrollmentSteps currentStep={step} isFree={isFree} />
 
       {error ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {error}
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive space-y-1"
+        >
+          <p className="font-semibold">Enrollment was not submitted</p>
+          <p>{error}</p>
+          <p>Admin can review a MoMo receipt after this form submits successfully.</p>
         </div>
       ) : null}
 

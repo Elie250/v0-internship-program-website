@@ -15,6 +15,7 @@ import {
   type AccessState,
 } from '@/lib/enrollment/constants'
 import { getEnrollEligibility, type EnrollEligibility } from '@/lib/enrollment/eligibility'
+import { COHORT_FULL_MESSAGE, isCohortFull } from '@/lib/enrollment/seats'
 import { withCurriculumCompletion } from '@/lib/enrollment/curriculum-complete'
 import {
   CAREER_PROGRAM_TYPES,
@@ -295,9 +296,11 @@ function buildCatalogCourse(
     access_starts_at?: string | null
     access_ends_at?: string | null
     program_type?: string | null
+    curriculumComplete?: boolean
   }>,
   globalEligibility: EnrollEligibility,
-  activePackages: ReturnType<typeof listActivePackages> = []
+  activePackages: ReturnType<typeof listActivePackages> = [],
+  admittedCount = 0
 ): CatalogCourseItem {
   const row = enrollmentRows.find(
     (r) => r.course_id === course.id && !['cancelled'].includes(String(r.status))
@@ -311,6 +314,7 @@ function buildCatalogCourse(
       access_starts_at: r.access_starts_at,
       access_ends_at: r.access_ends_at,
       program_type: r.program_type ?? null,
+      curriculumComplete: r.curriculumComplete,
     })),
     course.id,
     programType
@@ -360,14 +364,28 @@ function buildCatalogCourse(
     if (status === 'payment_rejected') {
       return {
         ...base,
-        action: courseEligibility.canEnroll ? 'retry' : 'disabled',
-        actionLabel: courseEligibility.canEnroll ? (free ? 'Try again' : 'Resubmit payment') : 'Unavailable',
-        actionHref: courseEligibility.canEnroll ? `/student/courses/${course.id}/enroll` : null,
-        statusNote: courseEligibility.canEnroll
-          ? free
-            ? 'Previous enrollment could not be completed — you can try again.'
-            : 'Previous payment was not verified — you can submit again.'
-          : globalEligibility.reason,
+        action:
+          courseEligibility.canEnroll && !isCohortFull(course.max_seats, admittedCount)
+            ? 'retry'
+            : 'disabled',
+        actionLabel:
+          courseEligibility.canEnroll && !isCohortFull(course.max_seats, admittedCount)
+            ? free
+              ? 'Try again'
+              : 'Resubmit payment'
+            : 'Unavailable',
+        actionHref:
+          courseEligibility.canEnroll && !isCohortFull(course.max_seats, admittedCount)
+            ? `/student/courses/${course.id}/enroll`
+            : null,
+        statusNote:
+          courseEligibility.canEnroll && isCohortFull(course.max_seats, admittedCount)
+            ? COHORT_FULL_MESSAGE
+            : courseEligibility.canEnroll
+              ? free
+                ? 'Previous enrollment could not be completed — you can try again.'
+                : 'Previous payment was not verified — you can submit again.'
+              : (courseEligibility.reason ?? globalEligibility.reason),
       }
     }
     if (status === 'admitted') {
@@ -398,16 +416,20 @@ function buildCatalogCourse(
   }
 
   const canEnroll = courseEligibility.canEnroll
+  const cohortFull = isCohortFull(course.max_seats, admittedCount)
+  const openForEnroll = canEnroll && !cohortFull
   return {
     ...base,
-    action: canEnroll ? 'enroll' : 'disabled',
-    actionLabel: canEnroll ? (free ? 'Enroll free' : 'Enroll & pay') : 'Unavailable',
-    actionHref: canEnroll ? `/student/courses/${course.id}/enroll` : null,
-    statusNote: canEnroll
+    action: openForEnroll ? 'enroll' : 'disabled',
+    actionLabel: openForEnroll ? (free ? 'Enroll free' : 'Enroll & pay') : 'Unavailable',
+    actionHref: openForEnroll ? `/student/courses/${course.id}/enroll` : null,
+    statusNote: openForEnroll
       ? free
         ? 'Free programme — instant access after you enroll.'
         : null
-      : (courseEligibility.reason ?? globalEligibility.reason),
+      : cohortFull
+        ? COHORT_FULL_MESSAGE
+        : (courseEligibility.reason ?? globalEligibility.reason),
   }
 }
 
@@ -679,12 +701,29 @@ export async function getStudentPortalData(options?: {
     }
   }
 
+  const admittedCountByCourse = new Map<string, number>()
+  if (published.length > 0 && supabaseAdmin) {
+    const { data: admittedRows } = await supabaseAdmin
+      .from('course_enrollments')
+      .select('course_id')
+      .eq('status', 'admitted')
+      .in(
+        'course_id',
+        published.map((course) => course.id)
+      )
+    for (const row of admittedRows ?? []) {
+      const courseId = String(row.course_id)
+      admittedCountByCourse.set(courseId, (admittedCountByCourse.get(courseId) ?? 0) + 1)
+    }
+  }
+
   const catalogCourses = published.map((c) =>
     buildCatalogCourse(
       c,
       enrollmentRows,
       enrollEligibility,
-      listActivePackages(packageRowsByCourse.get(c.id) ?? [])
+      listActivePackages(packageRowsByCourse.get(c.id) ?? []),
+      admittedCountByCourse.get(c.id) ?? 0
     )
   )
 

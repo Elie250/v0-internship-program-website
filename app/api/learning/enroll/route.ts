@@ -6,6 +6,7 @@ import { getEnrollEligibility } from '@/lib/enrollment/eligibility'
 import { withCurriculumCompletion } from '@/lib/enrollment/curriculum-complete'
 import { admitEnrollmentById } from '@/lib/enrollment/admit'
 import { loadCoursePackageRows } from '@/lib/admin/course-packages'
+import { COHORT_FULL_MESSAGE, isCohortFull } from '@/lib/enrollment/seats'
 import { resolveEnrollmentPricing } from '@/lib/enrollment/packages'
 import {
   sendEnrollmentAdmittedEmail,
@@ -194,9 +195,9 @@ export async function POST(request: Request) {
         .eq('course_id', courseId)
         .eq('status', 'admitted')
 
-      if ((count ?? 0) >= course.max_seats) {
+      if (isCohortFull(course.max_seats, count ?? 0)) {
         return NextResponse.json(
-          { error: 'This course cohort is full. Contact us to join the waitlist.', code: 'COHORT_FULL' },
+          { error: COHORT_FULL_MESSAGE, code: 'COHORT_FULL' },
           { status: 409 }
         )
       }

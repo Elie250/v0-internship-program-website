@@ -75,4 +75,5 @@ test('enroll route uses curriculum completion helper', async () => {
   const learning = readFileSync(join(process.cwd(), 'app/actions/student-learning.ts'), 'utf8')
   assert.match(enroll, /withCurriculumCompletion/)
   assert.match(learning, /withCurriculumCompletion/)
+  assert.match(learning, /curriculumComplete: r\.curriculumComplete/)
 })

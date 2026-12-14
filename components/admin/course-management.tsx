@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -15,113 +13,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { CourseContentPanel } from '@/components/admin/course-content-panel'
 import { normalizeCourseCardDescription } from '@/lib/learning/course-card-text'
 import {
-  LessonEditorGuardProvider,
-  useLessonEditorGuard,
-} from '@/components/learning/lesson-editor-guard'
-import { AdminCourseIntegrityPanel } from '@/components/admin/admin-course-integrity-panel'
-import { CoursePackagesPanel } from '@/components/admin/course-packages-panel'
-import { CourseLearningPlanPanel } from '@/components/admin/course-learning-plan-panel'
-import { CourseModulesPanel } from '@/components/learning/course-modules-panel'
-import { CourseOutcomesPanel } from '@/components/learning/course-outcomes-panel'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { ImageUploadField } from '@/components/admin/image-upload-field'
-import { TRAINING_PROGRAMS } from '@/lib/company/constants'
-import {
-  PROGRAM_TYPE_LABELS,
-  PROGRAM_TYPES,
-  isMentorManagedProgramType,
-  programTypeNeedsLocation,
-  programTypeNeedsMeetingLink,
-  programTypeNeedsSchedule,
-  type ProgramType,
-} from '@/lib/enrollment/program-types'
+  CourseForm,
+  courseFormToPayload,
+  courseStatusBadgeClass,
+  courseStatusLabel,
+  emptyCourseForm,
+  type AssigneeOption,
+  type CourseAdminRecord,
+  type CourseFormState,
+} from '@/components/admin/course-form'
+import { PROGRAM_TYPE_LABELS, isMentorManagedProgramType } from '@/lib/enrollment/program-types'
 import { Edit2, Plus, Trash2 } from 'lucide-react'
 import { AdminNotificationBadge } from '@/components/admin/admin-notification-badge'
 import { courseNotificationLabel } from '@/lib/admin/course-notifications'
 
-function courseStatusLabel(status: string) {
-  if (status === 'published') return 'Published'
-  if (status === 'pending_review') return 'Pending review'
-  if (status === 'archived') return 'Archived'
-  return 'Draft'
-}
-
-function courseStatusBadgeClass(status: string) {
-  if (status === 'published') return 'bg-green-100 text-green-800'
-  if (status === 'pending_review') return 'bg-blue-100 text-blue-900'
-  return 'bg-amber-100 text-amber-900'
-}
-
-type Course = {
-  id: string
-  title: string
-  description: string | null
-  program?: string
-  program_type?: ProgramType
-  instructor_id?: string | null
-  duration: string | null
-  default_access_days?: number | null
-  thumbnail: string | null
-  pricing: number | null
-  status: string
-  scheduled_at?: string | null
-  location?: string | null
-  meeting_link?: string | null
-  program_end_date?: string | null
-  created_at: string
-  notification_count?: number
-  pending_enrollments?: number
-  pending_certificates?: number
-}
-
-const emptyForm = {
-  title: '',
-  description: '',
-  program: '',
-  program_type: 'training' as ProgramType,
-  duration: '',
-  default_access_days: '',
-  thumbnail: '',
-  pricing: '0',
-  status: 'published',
-  scheduled_at: '',
-  location: '',
-  meeting_link: '',
-  program_end_date: '',
-  instructor_id: 'none',
-}
-
-type AssigneeOption = { id: string; name: string; email: string }
-
 export default function CourseManagementTab() {
-  return (
-    <LessonEditorGuardProvider>
-      <CourseManagementTabView />
-    </LessonEditorGuardProvider>
-  )
-}
-
-function CourseManagementTabView() {
-  const { requestLeave } = useLessonEditorGuard()
-  const [courses, setCourses] = useState<Course[]>([])
+  const [courses, setCourses] = useState<CourseAdminRecord[]>([])
   const [lecturers, setLecturers] = useState<AssigneeOption[]>([])
   const [mentors, setMentors] = useState<AssigneeOption[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [editing, setEditing] = useState<Course | null>(null)
-  const [form, setForm] = useState(emptyForm)
-  const [editForm, setEditForm] = useState(emptyForm)
+  const [form, setForm] = useState<CourseFormState>(emptyCourseForm)
   const [error, setError] = useState('')
-  const [editError, setEditError] = useState('')
   const [createError, setCreateError] = useState('')
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
@@ -193,22 +108,12 @@ function CourseManagementTabView() {
       const res = await fetch('/api/admin/courses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          pricing: Number(form.pricing),
-          default_access_days: form.default_access_days.trim(),
-          thumbnail: form.thumbnail || null,
-          scheduled_at: form.scheduled_at || null,
-          location: form.location || null,
-          meeting_link: form.meeting_link || null,
-          program_end_date: form.program_end_date || null,
-          instructor_id: form.instructor_id === 'none' ? null : form.instructor_id,
-        }),
+        body: JSON.stringify(courseFormToPayload(form)),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Create failed')
 
-      setForm(emptyForm)
+      setForm(emptyCourseForm)
       setIsCreateOpen(false)
       setSuccess(
         form.status === 'published'
@@ -242,80 +147,7 @@ function CourseManagementTabView() {
     }
   }
 
-  const openEdit = (course: Course) => {
-    setEditing(course)
-    setEditError('')
-    void loadLecturers()
-    void loadMentors()
-    const instructorId = course.instructor_id || 'none'
-    setEditForm({
-      title: course.title,
-      description: course.description || '',
-      program: course.program || '',
-      program_type: course.program_type || 'training',
-      duration: course.duration || '',
-      default_access_days:
-        course.default_access_days != null && Number(course.default_access_days) > 0
-          ? String(course.default_access_days)
-          : '',
-      thumbnail: course.thumbnail || '',
-      pricing: String(course.pricing ?? 0),
-      status: course.status || 'draft',
-      scheduled_at: course.scheduled_at ? course.scheduled_at.slice(0, 16) : '',
-      location: course.location || '',
-      meeting_link: course.meeting_link || '',
-      program_end_date: course.program_end_date ? course.program_end_date.slice(0, 16) : '',
-      instructor_id: instructorId,
-    })
-  }
-
-  const handleUpdate = async () => {
-    if (!editing) return
-    if (!editForm.title.trim()) {
-      setEditError('Course title is required')
-      return
-    }
-    if (!(await requestLeave())) return
-    setSaving(true)
-    setEditError('')
-    setError('')
-    setSuccess('')
-    try {
-      const res = await fetch(`/api/admin/courses/${editing.id}`, {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: editForm.title.trim(),
-          description: editForm.description,
-          program: editForm.program,
-          program_type: editForm.program_type,
-          duration: editForm.duration,
-          default_access_days: editForm.default_access_days.trim(),
-          pricing: Number(editForm.pricing),
-          status: editForm.status,
-          thumbnail: editForm.thumbnail || null,
-          scheduled_at: editForm.scheduled_at || null,
-          location: editForm.location || null,
-          meeting_link: editForm.meeting_link || null,
-          program_end_date: editForm.program_end_date || null,
-          instructor_id: editForm.instructor_id === 'none' ? null : editForm.instructor_id,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Update failed')
-
-      setEditing(null)
-      setSuccess(`"${editForm.title}" saved${editForm.instructor_id !== 'none' ? ' — lecturer assigned' : ''}`)
-      await load()
-    } catch (err) {
-      setEditError(err instanceof Error ? err.message : 'Update failed')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const togglePublish = async (course: Course) => {
+  const togglePublish = async (course: CourseAdminRecord) => {
     const nextStatus =
       course.status === 'published'
         ? 'draft'
@@ -478,6 +310,12 @@ function CourseManagementTabView() {
                     ? `${Number(course.default_access_days)} days`
                     : '90 days (system default)'}
                 </p>
+                <p className="text-sm">
+                  <span className="font-semibold text-slate-800">Maximum seats:</span>{' '}
+                  {course.max_seats != null && Number(course.max_seats) > 0
+                    ? String(course.max_seats)
+                    : 'No limit'}
+                </p>
                 {course.instructor_id ? (
                   <p className="text-xs text-slate-600">
                     {isMentorManagedProgramType(course.program_type) ? 'Mentor' : 'Lecturer'}:{' '}
@@ -503,8 +341,10 @@ function CourseManagementTabView() {
                         ? 'Approve & publish'
                         : 'Publish'}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => openEdit(course)}>
-                    <Edit2 className="w-4 h-4" />
+                  <Button size="sm" variant="ghost" asChild>
+                    <Link href={`/admin/dashboard/courses/${course.id}`} aria-label={`Edit ${course.title}`}>
+                      <Edit2 className="w-4 h-4" />
+                    </Link>
                   </Button>
                   <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => handleDelete(course.id)}>
                     <Trash2 className="w-4 h-4" />
@@ -515,287 +355,6 @@ function CourseManagementTabView() {
           ))}
         </div>
       )}
-
-      <Dialog
-        open={!!editing}
-        onOpenChange={(open) => {
-          if (open) return
-          void (async () => {
-            if (await requestLeave()) setEditing(null)
-          })()
-        }}
-      >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader className="border-b border-slate-300 pb-4">
-            <DialogTitle className="text-xl">Edit program</DialogTitle>
-          </DialogHeader>
-          <CourseForm form={editForm} setForm={setEditForm} lecturers={lecturers} mentors={mentors} />
-          {editError ? <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md p-2">{editError}</p> : null}
-          {editing ? <CourseContentPanel courseId={editing.id} /> : null}
-          {editing ? <CourseModulesPanel courseId={editing.id} mode="admin" /> : null}
-          {editing ? (
-            <CourseOutcomesPanel courseId={editing.id} mode="admin" />
-          ) : null}
-          {editing ? (
-            <CoursePackagesPanel courseId={editing.id} courseTitle={editing.title} />
-          ) : null}
-          {editing ? (
-            <CourseLearningPlanPanel courseId={editing.id} courseTitle={editing.title} />
-          ) : null}
-          {editing ? <AdminCourseIntegrityPanel courseId={editing.id} /> : null}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                void (async () => {
-                  if (await requestLeave()) setEditing(null)
-                })()
-              }}
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleUpdate} disabled={saving} className="bg-[var(--brand-navy)] text-white">Save changes</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-function CourseForm({
-  form,
-  setForm,
-  lecturers,
-  mentors,
-}: {
-  form: typeof emptyForm
-  setForm: (value: typeof emptyForm) => void
-  lecturers: AssigneeOption[]
-  mentors: AssigneeOption[]
-}) {
-  const programType = form.program_type
-  const mentorProgram = isMentorManagedProgramType(programType)
-  const assignees = mentorProgram ? mentors : lecturers
-  const showSchedule = programTypeNeedsSchedule(programType)
-  const showLocation = programTypeNeedsLocation(programType)
-  const showMeeting = programTypeNeedsMeetingLink(programType)
-
-  const handleProgramTypeChange = (nextType: ProgramType) => {
-    const switchingAssignmentPool =
-      isMentorManagedProgramType(nextType) !== isMentorManagedProgramType(programType)
-    setForm({
-      ...form,
-      program_type: nextType,
-      instructor_id:
-        switchingAssignmentPool && form.instructor_id !== 'none' ? 'none' : form.instructor_id,
-    })
-  }
-
-  return (
-    <div className="space-y-4 course-form-high-contrast">
-      <div>
-        <Label className="text-slate-950">Program type</Label>
-        <Select
-          value={programType}
-          onValueChange={(v) => handleProgramTypeChange(v as ProgramType)}
-        >
-          <SelectTrigger className="mt-1">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PROGRAM_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>
-                {PROGRAM_TYPE_LABELS[type]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label>Title</Label>
-        <Input
-          className="mt-1"
-          placeholder="Program title"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-        />
-      </div>
-      <div>
-        <Label>Description</Label>
-        <Textarea
-          className="mt-1"
-          placeholder="Course overview and objectives"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          rows={4}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label>Program track</Label>
-          <Select value={form.program || 'custom'} onValueChange={(v) => setForm({ ...form, program: v === 'custom' ? '' : v })}>
-            <SelectTrigger className="mt-1">
-              <SelectValue placeholder="Select programme" />
-            </SelectTrigger>
-            <SelectContent>
-              {TRAINING_PROGRAMS.map((p) => (
-                <SelectItem key={p.id} value={p.title}>{p.title}</SelectItem>
-              ))}
-              <SelectItem value="custom">Other / custom</SelectItem>
-            </SelectContent>
-          </Select>
-          {!TRAINING_PROGRAMS.some((p) => p.title === form.program) && form.program ? (
-            <Input
-              className="mt-2"
-              placeholder="Custom programme name"
-              value={form.program}
-              onChange={(e) => setForm({ ...form, program: e.target.value })}
-            />
-          ) : null}
-        </div>
-        <div>
-          <Label>Duration</Label>
-          <Input
-            className="mt-1"
-            placeholder="e.g., 6 weeks"
-            value={form.duration}
-            onChange={(e) => setForm({ ...form, duration: e.target.value })}
-          />
-          <p className="text-xs text-slate-700 font-semibold mt-1">
-            Advertised programme length label only. It does not control classroom access dates.
-          </p>
-        </div>
-      </div>
-      <div>
-        <Label>Classroom access duration (days)</Label>
-        <Input
-          className="mt-1"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          placeholder="Leave blank for 90-day default"
-          value={form.default_access_days}
-          onChange={(e) => setForm({ ...form, default_access_days: e.target.value })}
-        />
-        <p className="text-xs text-slate-700 font-semibold mt-1">
-          How long students can use the classroom after admission. Leave blank to use the system
-          default of 90 days. This is separate from the advertised programme duration above.
-        </p>
-      </div>
-      <div>
-        <Label>{mentorProgram ? 'Assigned mentor' : 'Assigned lecturer'}</Label>
-        <Select
-          value={
-            assignees.some((person) => person.id === form.instructor_id) || form.instructor_id === 'none'
-              ? form.instructor_id || 'none'
-              : 'none'
-          }
-          onValueChange={(v) => setForm({ ...form, instructor_id: v })}
-        >
-          <SelectTrigger className="mt-1">
-            <SelectValue placeholder={mentorProgram ? 'Select active mentor' : 'Select approved lecturer'} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">— Not assigned —</SelectItem>
-            {assignees.map((person) => (
-              <SelectItem key={person.id} value={person.id}>
-                {person.name} ({person.email})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-slate-700 font-semibold mt-1">
-          {mentorProgram
-            ? 'Career guidance and mentorship programmes are delivered by mentor accounts created in User Management.'
-            : 'Only admin-approved lecturer accounts appear here. Pending registrations must be approved under User Management first.'}
-        </p>
-        {assignees.length === 0 ? (
-          <p className="text-xs text-amber-800 font-bold mt-1">
-            {mentorProgram
-              ? 'No active mentors yet — create mentor accounts in User Management.'
-              : 'No active lecturers yet — approve lecturer registrations in User Management.'}
-          </p>
-        ) : null}
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label>Legacy / fallback price (used when no active packages exist)</Label>
-          <Input
-            className="mt-1"
-            type="number"
-            min={0}
-            value={form.pricing}
-            onChange={(e) => setForm({ ...form, pricing: e.target.value })}
-          />
-          <p className="text-xs text-slate-700 font-semibold mt-1">
-            RWF. 0 = free only when this course has no active pricing packages.
-          </p>
-        </div>
-        <div>
-          <Label>Status</Label>
-          <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-            <SelectTrigger className="mt-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="published">Published</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="pending_review">Pending review</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      {showSchedule ? (
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label>Start date & time</Label>
-            <Input
-              type="datetime-local"
-              className="mt-1"
-              value={form.scheduled_at}
-              onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
-            />
-          </div>
-          {programType === 'event' ? (
-            <div>
-              <Label>End date & time</Label>
-              <Input
-                type="datetime-local"
-                className="mt-1"
-                value={form.program_end_date}
-                onChange={(e) => setForm({ ...form, program_end_date: e.target.value })}
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-      {showLocation ? (
-        <div>
-          <Label>Location</Label>
-          <Input
-            className="mt-1"
-            value={form.location}
-            onChange={(e) => setForm({ ...form, location: e.target.value })}
-          />
-        </div>
-      ) : null}
-      {showMeeting ? (
-        <div>
-          <Label>Meeting / join link</Label>
-          <Input
-            className="mt-1"
-            value={form.meeting_link}
-            onChange={(e) => setForm({ ...form, meeting_link: e.target.value })}
-          />
-        </div>
-      ) : null}
-      <ImageUploadField
-        label="Thumbnail"
-        folder="courses"
-        value={form.thumbnail}
-        onChange={(url) => setForm({ ...form, thumbnail: url })}
-      />
     </div>
   )
 }
