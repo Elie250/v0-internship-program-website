@@ -37,7 +37,7 @@ test('migration 109 seeds PLC draft only and never publishes', () => {
   assert.match(sql, /computer_literacy/)
   assert.match(sql, /status <> 'draft'/)
   assert.match(sql, /programme learning outcomes/i)
-  assert.match(sql, /VALUES \(\s*v_course_id,\s*1,\s*'draft'/s)
+  assert.match(sql, /VALUES \(\s*v_course_id,\s*1,\s*'draft'/)
   assert.doesNotMatch(sql, /status\s*=\s*'published'/)
   assert.doesNotMatch(sql, /published_at\s*=/)
   assert.doesNotMatch(sql, /,\s*'published'\s*,/)
