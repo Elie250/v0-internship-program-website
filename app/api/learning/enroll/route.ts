@@ -3,8 +3,10 @@ import { cookies } from 'next/headers'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { PENDING_ENROLLMENT_STATUSES } from '@/lib/enrollment/constants'
 import { getEnrollEligibility } from '@/lib/enrollment/eligibility'
+import { withCurriculumCompletion } from '@/lib/enrollment/curriculum-complete'
 import { admitEnrollmentById } from '@/lib/enrollment/admit'
 import { loadCoursePackageRows } from '@/lib/admin/course-packages'
+import { COHORT_FULL_MESSAGE, isCohortFull } from '@/lib/enrollment/seats'
 import { resolveEnrollmentPricing } from '@/lib/enrollment/packages'
 import {
   sendEnrollmentAdmittedEmail,
@@ -131,20 +133,26 @@ export async function POST(request: Request) {
       .select('id, course_id, status, access_starts_at, access_ends_at, courses(program_type)')
       .eq('user_id', sessionUser.id)
 
-    const eligibilityRows = (allEnrollmentRows ?? []).map((r: Record<string, unknown>) => {
-      const courseRel = r.courses as { program_type?: string | null } | { program_type?: string | null }[] | null
-      const programType = Array.isArray(courseRel)
-        ? courseRel[0]?.program_type ?? null
-        : courseRel?.program_type ?? null
-      return {
-        id: String(r.id ?? ''),
-        course_id: String(r.course_id ?? ''),
-        status: String(r.status ?? ''),
-        access_starts_at: (r.access_starts_at as string | null) ?? null,
-        access_ends_at: (r.access_ends_at as string | null) ?? null,
-        program_type: programType,
-      }
-    })
+    const eligibilityRows = await withCurriculumCompletion(
+      sessionUser.id,
+      (allEnrollmentRows ?? []).map((r: Record<string, unknown>) => {
+        const courseRel = r.courses as
+          | { program_type?: string | null }
+          | { program_type?: string | null }[]
+          | null
+        const programType = Array.isArray(courseRel)
+          ? courseRel[0]?.program_type ?? null
+          : courseRel?.program_type ?? null
+        return {
+          id: String(r.id ?? ''),
+          course_id: String(r.course_id ?? ''),
+          status: String(r.status ?? ''),
+          access_starts_at: (r.access_starts_at as string | null) ?? null,
+          access_ends_at: (r.access_ends_at as string | null) ?? null,
+          program_type: programType,
+        }
+      })
+    )
 
     const eligibility = getEnrollEligibility(eligibilityRows, courseId, course.program_type)
     if (!eligibility.canEnroll) {
@@ -187,9 +195,9 @@ export async function POST(request: Request) {
         .eq('course_id', courseId)
         .eq('status', 'admitted')
 
-      if ((count ?? 0) >= course.max_seats) {
+      if (isCohortFull(course.max_seats, count ?? 0)) {
         return NextResponse.json(
-          { error: 'This course cohort is full. Contact us to join the waitlist.', code: 'COHORT_FULL' },
+          { error: COHORT_FULL_MESSAGE, code: 'COHORT_FULL' },
           { status: 409 }
         )
       }

@@ -8,6 +8,8 @@ node_modules/
 .next/
 .env*.local
 scripts/.mtn-sandbox-credentials.local
+agent-tools/**/_admin-session.cookie
+agent-tools/**/_admin-session.cookie.txt
 .DS_Store
 .vercel
 

@@ -10,6 +10,7 @@ import { validateInstructorId } from '@/lib/admin/instructor-assignment'
 import { courseNotificationCount } from '@/lib/admin/course-notifications'
 import { filterActionablePendingEnrollments } from '@/lib/enrollment/actionable-pending'
 import { parseDefaultAccessDaysInput } from '@/lib/enrollment/access'
+import { parseMaxSeatsInput } from '@/lib/enrollment/seats'
 
 function normalizeCourse(row: Record<string, unknown>) {
   const normalized = normalizeCourseRow(row as Record<string, unknown> & { id: string; title: string })
@@ -31,6 +32,12 @@ function toCoursePayload(body: Record<string, unknown>, instructorId?: string | 
   if (!accessDays.ok) {
     throw new Error(accessDays.error)
   }
+  const maxSeats = parseMaxSeatsInput(
+    body.max_seats !== undefined ? body.max_seats : body.maxSeats
+  )
+  if (!maxSeats.ok) {
+    throw new Error(maxSeats.error)
+  }
   return {
     title: body.title,
     description: body.description ?? null,
@@ -47,6 +54,7 @@ function toCoursePayload(body: Record<string, unknown>, instructorId?: string | 
     meeting_link: body.meeting_link || null,
     program_end_date: body.program_end_date || null,
     default_access_days: accessDays.days,
+    max_seats: maxSeats.seats,
     instructor_id: instructorId ?? null,
     updated_at: new Date().toISOString(),
   }

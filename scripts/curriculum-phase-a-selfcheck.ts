@@ -153,7 +153,7 @@ test('module grouping is deterministic with zero-based sort_order', () => {
 })
 
 test('phase A authoring surfaces are wired', () => {
-  const admin = readFileSync(join(process.cwd(), 'components/admin/course-management.tsx'), 'utf8')
+  const admin = readFileSync(join(process.cwd(), 'components/admin/course-edit-workspace.tsx'), 'utf8')
   const lecturer = readFileSync(
     join(process.cwd(), 'components/lecturer/lecturer-course-workspace.tsx'),
     'utf8'

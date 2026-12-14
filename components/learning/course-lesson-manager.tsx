@@ -37,6 +37,7 @@ import {
 } from '@/lib/learning/lesson-editor-guard'
 import { draftPrerequisiteWarning } from '@/lib/learning/drip-graph'
 import { isPublishedLessonVisibility } from '@/lib/learning/lesson-visibility'
+import { staffLessonPreviewPath } from '@/lib/learning/staff-lesson-preview-shared'
 import { ExternalLink, Loader2, Pencil, Trash2, Upload } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -503,9 +504,17 @@ export function CourseLessonManager({ courseId, mode, onFeedback }: CourseLesson
                       rel="noopener noreferrer"
                       className="ml-2 inline-flex items-center gap-0.5 text-xs text-[var(--brand-navy)] underline"
                     >
-                      Preview <ExternalLink className="h-3 w-3" />
+                      URL <ExternalLink className="h-3 w-3" />
                     </a>
                   ) : null}
+                  <a
+                    href={staffLessonPreviewPath(mode, courseId, lesson.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-2 inline-flex items-center gap-0.5 text-xs text-[var(--brand-navy)] underline"
+                  >
+                    Full preview <ExternalLink className="h-3 w-3" />
+                  </a>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   <Button type="button" variant="ghost" size="sm" onClick={() => startEdit(lesson)}>
@@ -671,7 +680,23 @@ export function CourseLessonManager({ courseId, mode, onFeedback }: CourseLesson
                   disabled={loading || uploading}
                 />
               </TabsContent>
-              <TabsContent value="preview" className="pt-3">
+              <TabsContent value="preview" className="pt-3 space-y-3">
+                {editingId ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                    <p className="text-xs text-slate-600">
+                      Editor preview shows blocks only. Open the full-page staff preview for the
+                      learner classroom layout.
+                    </p>
+                    <a
+                      href={staffLessonPreviewPath(mode, courseId, editingId)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-navy)] underline"
+                    >
+                      Open full preview <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                ) : null}
                 {previewLessonBlocks(blocks).length ? (
                   <div className="rounded-md border border-slate-200 bg-white p-4">
                     <LessonBlockRenderer blocks={previewLessonBlocks(blocks)} />

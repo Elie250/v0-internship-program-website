@@ -47,6 +47,7 @@ import {
   isSafeLessonHref,
   prepareRichTextFields,
   sanitizeLessonHtml,
+  segmentPlainLessonText,
 } from '../lib/learning/lesson-html.ts'
 import {
   effectiveUnlockAfterContentId,
@@ -447,7 +448,7 @@ describe('unsaved lesson navigation', () => {
   it('wires one dirty source into lecturer tabs and admin close paths', () => {
     const manager = readSrc('components/learning/course-lesson-manager.tsx')
     const lecturer = readSrc('components/lecturer/lecturer-course-workspace.tsx')
-    const admin = readSrc('components/admin/course-management.tsx')
+    const admin = readSrc('components/admin/course-edit-workspace.tsx')
     assert.match(manager, /isLessonEditorDirty/)
     assert.match(manager, /beforeunload/)
     assert.match(manager, /registerLeaveHandler/)
@@ -554,6 +555,28 @@ describe('rich text sanitization', () => {
       { type: 'rich_text', text: 'ok', html: `<p>${oversized}</p>` },
     ])
     assert.equal(savedHtml.ok, false)
+  })
+
+  it('segments consecutive bullet or numbered lines without forcing mid-sentence bullets', () => {
+    const segments = segmentPlainLessonText(
+      [
+        'Intro paragraph mentions a • character mid sentence.',
+        '',
+        '• define the objective,',
+        '• measure in time,',
+        '• decide pass or reject.',
+        '',
+        '1. Sense conditions,',
+        '2. Decide the action,',
+        '3. Actuate equipment.',
+      ].join('\n')
+    )
+    assert.equal(segments.length, 3)
+    assert.equal(segments[0]?.kind, 'paragraph')
+    assert.equal(segments[1]?.kind, 'ul')
+    assert.equal(segments[1]?.kind === 'ul' ? segments[1].items.length : 0, 3)
+    assert.equal(segments[2]?.kind, 'ol')
+    assert.equal(segments[2]?.kind === 'ol' ? segments[2].items[0] : '', 'Sense conditions,')
   })
 
   it('sanitizes on save so the student payload matches lecturer preview', () => {

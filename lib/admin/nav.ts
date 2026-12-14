@@ -215,6 +215,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: 'Editorial copy for admitted student programme reports',
       },
       {
+        id: 'admission-profiles',
+        label: 'Admission profiles',
+        href: '/admin/dashboard/admission-profiles',
+        icon: 'clipboard-list',
+        permission: PERMISSIONS.LEARNING_PROGRAMS,
+        description: 'Course-specific entry requirements (draft until published)',
+      },
+      {
         id: 'webinars',
         label: 'Webinars',
         href: '/admin/dashboard/webinars',

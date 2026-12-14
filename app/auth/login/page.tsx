@@ -211,6 +211,9 @@ function LoginForm() {
                     )
                   })}
                 </div>
+                <p className="mt-1.5 text-xs text-slate-600">
+                  Student sign-in also works for registered learner accounts.
+                </p>
               </div>
 
               <div>

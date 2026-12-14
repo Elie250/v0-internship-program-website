@@ -43,6 +43,11 @@ async function authorizeCourse(courseId: string, mode: 'admin' | 'lecturer') {
   return supabaseAdmin
 }
 
+/** Student modules are only exposed for published courses (draft/pending/archived → []). */
+export function isCoursePublishedForStudentModules(status: unknown): boolean {
+  return String(status ?? '').trim().toLowerCase() === 'published'
+}
+
 export async function listCourseModules(
   courseId: string,
   mode: 'admin' | 'lecturer' = 'admin'
@@ -83,9 +88,23 @@ export async function listCourseModules(
   }
 }
 
-/** Public/student-safe module list (service role after caller auth). */
+/**
+ * Student-safe module list (service role after caller auth).
+ * Returns [] when the course is missing or not published — even if an enrollment exists.
+ */
 export async function listCourseModulesForStudent(courseId: string): Promise<CourseModuleRow[]> {
   if (!supabaseAdmin) return []
+
+  const { data: course, error: courseError } = await supabaseAdmin
+    .from('courses')
+    .select('status')
+    .eq('id', courseId)
+    .maybeSingle()
+
+  if (courseError || !course || !isCoursePublishedForStudentModules(course.status)) {
+    return []
+  }
+
   const { data, error } = await supabaseAdmin
     .from('course_modules')
     .select('id, course_id, title, summary, sort_order')

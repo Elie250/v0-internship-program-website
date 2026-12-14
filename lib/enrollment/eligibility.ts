@@ -1,6 +1,6 @@
-import { PENDING_ENROLLMENT_STATUSES } from '@/lib/enrollment/constants'
-import { getEnrollmentAccessState, type EnrollmentAccessRow } from '@/lib/enrollment/access'
-import { normalizeProgramType, type ProgramType } from '@/lib/enrollment/program-types'
+import { PENDING_ENROLLMENT_STATUSES } from './constants.ts'
+import { getEnrollmentAccessState, type EnrollmentAccessRow } from './access.ts'
+import { normalizeProgramType, type ProgramType } from './program-types.ts'
 
 export type EnrollmentRow = {
   id: string
@@ -9,6 +9,12 @@ export type EnrollmentRow = {
   program_type?: string | null
   access_starts_at?: string | null
   access_ends_at?: string | null
+  /**
+   * When true, the learner has finished the published curriculum for this enrollment.
+   * Finished trainings/internships must not block the next enrollment even if access
+   * is still open for review. Callers load this from lesson progress (100% of published lessons).
+   */
+  curriculumComplete?: boolean
 }
 
 const TERMINAL_STATUSES = new Set(['cancelled', 'payment_rejected', 'refunded'])
@@ -38,6 +44,9 @@ export function isBlockingEnrollment(row: EnrollmentRow): boolean {
   }
   if (status === 'waitlisted') return true
   if (status === 'admitted') {
+    // Curriculum finished = "finish your current training" satisfied; keep classroom
+    // access for review, but allow the next exclusive-track enrollment/payment.
+    if (row.curriculumComplete) return false
     const accessRow: EnrollmentAccessRow = {
       status,
       access_starts_at: row.access_starts_at,
@@ -132,7 +141,7 @@ export function getEnrollEligibility(
       const label = EXCLUSIVE_TRACK_LABEL[track] ?? 'programme'
       return {
         canEnroll: false,
-        reason: `You can enroll in one ${label} at a time. Finish your current ${label} before starting another. You can still join career and events programmes.`,
+        reason: `You can enroll in one ${label} at a time. Complete your current ${label} lessons (or wait until access ends) before starting another. You can still join career and events programmes.`,
         blockingCourseId: blocking.course_id,
       }
     }

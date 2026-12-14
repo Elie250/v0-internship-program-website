@@ -10,6 +10,10 @@ const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
+  // Local Windows / TLS-inspecting networks: use OS trust store for Turbopack fetches (fonts, etc.).
+  experimental: {
+    turbopackUseSystemTlsCerts: true,
+  },
   async redirects() {
     return [
       { source: '/programs', destination: '/learning', permanent: true },
