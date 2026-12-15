@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { CourseThumb } from '@/components/student/course-thumb'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getStudentPortalData, type StudentPortalData } from '@/app/actions/student-learning'
 import { StudentPortalShell } from '@/components/student/student-portal-shell'
@@ -26,6 +27,25 @@ import { StudentBrowseCourses } from '@/components/student/student-browse-course
 import { StudentAnnouncementsPanel } from '@/components/student/student-announcements-panel'
 import { StudentGradesPanel } from '@/components/student/student-grades-panel'
 import { NotificationBadge } from '@/components/ui/notification-badge'
+import type { StudentCourse } from '@/app/actions/student-learning'
+
+function resumeLessonTitle(course: StudentCourse) {
+  const resumeId = course.progress.resumeContentId
+  return course.lessons.find((lesson) => lesson.id === resumeId)?.title ?? course.lessons[0]?.title ?? null
+}
+
+function remainingLessonCount(course: StudentCourse) {
+  return Math.max(0, course.progress.totalLessons - course.progress.completedCount)
+}
+
+function continueCourseLabel(course: StudentCourse) {
+  const nextTitle = resumeLessonTitle(course)
+  if (!course.lessons.length) return 'View course'
+  if (course.progress.percent >= 100) return 'Review course'
+  if (course.progress.percent > 0 && nextTitle) return `Continue: ${nextTitle}`
+  if (nextTitle) return `Start: ${nextTitle}`
+  return 'Open course'
+}
 
 export default function StudentDashboardInner() {
   const router = useRouter()
@@ -36,38 +56,62 @@ export default function StudentDashboardInner() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getStudentPortalData().then((result) => {
-      if (!result.success) {
-        if (result.error.includes('log in')) {
-          router.push('/auth/login')
-          return
-        }
-        setError(result.error)
-      } else {
-        setPortal(result.data)
-      }
+    let cancelled = false
+    const timeout = window.setTimeout(() => {
+      if (cancelled) return
+      setError('My learning is taking too long to load. Refresh the page and try again.')
       setLoading(false)
-    })
+    }, 45000)
+
+    getStudentPortalData()
+      .then((result) => {
+        if (cancelled) return
+        if (!result.success) {
+          if (result.error.includes('log in')) {
+            router.push('/auth/login')
+            return
+          }
+          setError(result.error)
+        } else {
+          setPortal(result.data)
+        }
+        setLoading(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setError('My learning could not load. Refresh the page and try again.')
+        setLoading(false)
+      })
+      .finally(() => {
+        window.clearTimeout(timeout)
+      })
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeout)
+    }
   }, [router])
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <p className="text-slate-600">Loading your courses…</p>
-      </div>
+      <StudentPortalShell userName="Learner">
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-2">
+          <p className="text-lg font-semibold text-slate-900">Opening My learning</p>
+          <p className="text-sm text-slate-600">Loading your programmes and progress…</p>
+        </div>
+      </StudentPortalShell>
     )
   }
 
   if (error || !portal) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <Card className="max-w-md w-full">
-          <CardContent className="pt-6 text-center space-y-3">
-            <p className="text-destructive">{error || 'Unable to load portal'}</p>
-            <Link href="/auth/login"><Button>Log in</Button></Link>
-          </CardContent>
-        </Card>
-      </div>
+      <StudentPortalShell userName="Learner">
+        <div className="max-w-lg mx-auto rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3">
+          <h1 className="text-xl font-bold text-slate-900">My learning could not load</h1>
+          <p className="text-sm text-slate-600">{error || 'Sign in again, then reopen My learning.'}</p>
+          <Link href="/auth/login"><Button className="bg-[var(--brand-navy)] text-white">Log in</Button></Link>
+        </div>
+      </StudentPortalShell>
     )
   }
 
@@ -255,15 +299,7 @@ function CoursesTab({
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
         {courses.map((course) => (
           <Card key={course.id} className="overflow-hidden hover:shadow-md transition-shadow">
-            {course.thumbnail ? (
-              <div className="relative h-36 bg-muted">
-                <Image src={course.thumbnail} alt="" fill className="object-cover" unoptimized />
-              </div>
-            ) : (
-              <div className="h-36 bg-[#1e3a5f]/5 flex items-center justify-center">
-                <BookOpen className="h-10 w-10 text-[#1e3a5f]/30" />
-              </div>
-            )}
+            <CourseThumb src={course.thumbnail} title={course.title} className="h-36" />
             <CardHeader className="pb-2">
               <Badge className="w-fit mb-2 border-transparent bg-[var(--brand-teal)]/15 text-[var(--brand-teal)]">
                 Active
@@ -291,15 +327,19 @@ function CoursesTab({
                   ) : null}
                 </div>
                 <Progress value={course.progress.percent} className="h-1.5" />
+                {resumeLessonTitle(course) ? (
+                  <p className="text-xs text-slate-700">
+                    Next: {resumeLessonTitle(course)}
+                    {remainingLessonCount(course) > 0
+                      ? ` · ${remainingLessonCount(course)} left`
+                      : ''}
+                  </p>
+                ) : null}
               </div>
               <Link href={`/student/courses/${course.id}`}>
                 <Button className="w-full bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy)]/90">
                   <PlayCircle className="h-4 w-4 mr-2" />
-                  {course.progress.percent > 0 && course.progress.percent < 100
-                    ? 'Continue learning'
-                    : course.lessons.length
-                      ? 'Open course'
-                      : 'View course'}
+                  {continueCourseLabel(course)}
                 </Button>
               </Link>
               {course.programmeReportHref ? (

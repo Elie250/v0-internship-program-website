@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
 import { BookOpen, Clock, Info } from 'lucide-react'
+import { CourseThumb } from '@/components/student/course-thumb'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -46,15 +46,7 @@ export function StudentBrowseCourses({
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
           {courses.map((course) => (
             <Card key={course.id} className="overflow-hidden flex flex-col shadow-sm border-slate-200">
-              {course.thumbnail ? (
-                <div className="relative h-40 bg-slate-100">
-                  <Image src={course.thumbnail} alt="" fill className="object-cover" unoptimized />
-                </div>
-              ) : (
-                <div className="h-40 bg-slate-100 flex items-center justify-center">
-                  <BookOpen className="h-10 w-10 text-slate-300" />
-                </div>
-              )}
+              <CourseThumb src={course.thumbnail} title={course.title} className="h-40" />
               <CardHeader className="pb-2">
                 <div className="flex flex-wrap gap-2 mb-2">
                   <Badge variant="outline" className="text-slate-700 border-slate-300">

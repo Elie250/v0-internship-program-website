@@ -7,7 +7,6 @@ import { getStudentPortalData, type StudentPortalData } from '@/app/actions/stud
 import { StudentPortalShell } from '@/components/student/student-portal-shell'
 import { StudentBrowseCourses } from '@/components/student/student-browse-courses'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import {
   CAREER_PROGRAM_TYPES,
@@ -39,39 +38,63 @@ export default function StudentCoursesPage() {
   }, [track, programType])
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
-    getStudentPortalData(catalogOptions).then((result) => {
-      if (!result.success) {
-        if (result.error.includes('log in')) {
-          router.push(`/auth/login?redirect=/student/courses?track=${track}`)
-          return
-        }
-        setError(result.error)
-      } else {
-        setPortal(result.data)
-      }
+    const timeout = window.setTimeout(() => {
+      if (cancelled) return
+      setError('Programmes are taking too long to load. Refresh the page and try again.')
       setLoading(false)
-    })
+    }, 45000)
+
+    getStudentPortalData(catalogOptions)
+      .then((result) => {
+        if (cancelled) return
+        if (!result.success) {
+          if (result.error.includes('log in')) {
+            router.push(`/auth/login?redirect=/student/courses?track=${track}`)
+            return
+          }
+          setError(result.error)
+        } else {
+          setPortal(result.data)
+        }
+        setLoading(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setError('Programmes could not load. Refresh the page and try again.')
+        setLoading(false)
+      })
+      .finally(() => {
+        window.clearTimeout(timeout)
+      })
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeout)
+    }
   }, [router, track, programType, catalogOptions])
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <p className="text-slate-600">Loading programmes…</p>
-      </div>
+      <StudentPortalShell userName="Learner">
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-2">
+          <p className="text-lg font-semibold text-slate-900">Loading programmes</p>
+          <p className="text-sm text-slate-600">Checking published courses and enrollment options…</p>
+        </div>
+      </StudentPortalShell>
     )
   }
 
   if (error || !portal) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <Card className="max-w-md w-full">
-          <CardContent className="pt-6 text-center space-y-3">
-            <p className="text-red-700">{error || 'Unable to load courses'}</p>
-            <Link href="/auth/login"><Button>Log in</Button></Link>
-          </CardContent>
-        </Card>
-      </div>
+      <StudentPortalShell userName="Learner">
+        <div className="max-w-lg mx-auto rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3">
+          <h1 className="text-xl font-bold text-slate-900">Programmes could not load</h1>
+          <p className="text-sm text-slate-600">{error || 'Sign in again, then reopen Programs.'}</p>
+          <Link href="/auth/login"><Button className="bg-[var(--brand-navy)] text-white">Log in</Button></Link>
+        </div>
+      </StudentPortalShell>
     )
   }
 

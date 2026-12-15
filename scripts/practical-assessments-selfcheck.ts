@@ -584,7 +584,7 @@ describe('wiring contracts', () => {
     assert.match(student, /CoursePracticalPanel/)
     assert.match(builder, /safety_notes/)
     assert.match(builder, /alternative_software/)
-    assert.match(labs, /historical/)
+    assert.match(labs, /Lab uploads/)
     assert.match(labs, /Practical assessments/)
     assert.match(plans, /assessment_kind/)
     assert.match(plans, /assessmentKind/)
