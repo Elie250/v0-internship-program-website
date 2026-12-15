@@ -19,6 +19,7 @@
     "test:lesson-blocks": "node --experimental-strip-types --test scripts/lesson-blocks-selfcheck.ts",
     "test:practical-assessments": "node --experimental-strip-types --test scripts/practical-assessments-selfcheck.ts",
     "test:admission-profiles": "node --experimental-strip-types --test scripts/admission-profiles-selfcheck.ts",
+    "test:admission-applications": "node --experimental-strip-types --test scripts/admission-applications-selfcheck.ts",
     "test:enrollment-eligibility": "node --experimental-strip-types --test scripts/enrollment-eligibility-selfcheck.ts",
     "test:enrollment-seats": "node --experimental-strip-types --test scripts/enrollment-seats-selfcheck.ts",
     "upload-hero-videos": "node scripts/upload-hero-videos.mjs"

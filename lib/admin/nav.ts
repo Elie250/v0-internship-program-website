@@ -114,6 +114,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         permission: PERMISSIONS.APPLICATIONS_VIEW,
       },
       {
+        id: 'admission-applications',
+        label: 'Course applications',
+        href: '/admin/dashboard/admission-applications',
+        icon: 'clipboard-list',
+        permission: PERMISSIONS.APPLICATIONS_VIEW,
+        description: 'Structured admission applications against published course profiles',
+      },
+      {
         id: 'mentor-requests',
         label: 'Mentor matching',
         href: '/admin/dashboard/mentor-requests',

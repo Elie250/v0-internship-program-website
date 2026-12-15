@@ -129,10 +129,11 @@ export type CatalogCourseItem = {
   scheduledAt: string | null
   location: string | null
   meetingLink: string | null
-  action: 'enroll' | 'open' | 'pending' | 'disabled' | 'retry'
+  action: 'enroll' | 'apply' | 'open' | 'pending' | 'disabled' | 'retry'
   actionLabel: string
   actionHref: string | null
   statusNote: string | null
+  requiresAdmissionApplication?: boolean
 }
 
 export type StudentPortalData = {
@@ -300,7 +301,8 @@ function buildCatalogCourse(
   }>,
   globalEligibility: EnrollEligibility,
   activePackages: ReturnType<typeof listActivePackages> = [],
-  admittedCount = 0
+  admittedCount = 0,
+  requiresAdmissionApplication = false
 ): CatalogCourseItem {
   const row = enrollmentRows.find(
     (r) => r.course_id === course.id && !['cancelled'].includes(String(r.status))
@@ -418,6 +420,19 @@ function buildCatalogCourse(
   const canEnroll = courseEligibility.canEnroll
   const cohortFull = isCohortFull(course.max_seats, admittedCount)
   const openForEnroll = canEnroll && !cohortFull
+
+  if (openForEnroll && requiresAdmissionApplication) {
+    return {
+      ...base,
+      action: 'apply',
+      actionLabel: 'Apply for admission',
+      actionHref: `/student/courses/${course.id}/apply`,
+      statusNote:
+        'This programme requires a learning-journey application before payment or enrolment.',
+      requiresAdmissionApplication: true,
+    }
+  }
+
   return {
     ...base,
     action: openForEnroll ? 'enroll' : 'disabled',
@@ -430,6 +445,7 @@ function buildCatalogCourse(
       : cohortFull
         ? COHORT_FULL_MESSAGE
         : (courseEligibility.reason ?? globalEligibility.reason),
+    requiresAdmissionApplication,
   }
 }
 
@@ -717,13 +733,19 @@ export async function getStudentPortalData(options?: {
     }
   }
 
+  const { listPublishedAdmissionProfileCourseIds } = await import('@/lib/admissions/profiles')
+  const admissionGatedCourseIds = await listPublishedAdmissionProfileCourseIds(
+    published.map((course) => course.id)
+  )
+
   const catalogCourses = published.map((c) =>
     buildCatalogCourse(
       c,
       enrollmentRows,
       enrollEligibility,
       listActivePackages(packageRowsByCourse.get(c.id) ?? []),
-      admittedCountByCourse.get(c.id) ?? 0
+      admittedCountByCourse.get(c.id) ?? 0,
+      admissionGatedCourseIds.has(c.id)
     )
   )
 

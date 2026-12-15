@@ -27,6 +27,7 @@ const SECTIONS: Record<string, ComponentType> = {
   courses: dynamic(() => import('@/components/admin/course-management')),
   'programme-reports': dynamic(() => import('@/components/admin/programme-report-management')),
   'admission-profiles': dynamic(() => import('@/components/admin/admission-profile-management')),
+  'admission-applications': dynamic(() => import('@/components/admin/admission-applications-review')),
   webinars: dynamic(() => import('@/components/admin/webinar-management')),
   classroom: dynamic(() => import('@/components/admin/classroom-monitor-management')),
   'learning-analytics': dynamic(() => import('@/components/admin/learning-analytics-management')),

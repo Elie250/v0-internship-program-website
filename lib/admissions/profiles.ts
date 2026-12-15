@@ -281,6 +281,75 @@ export async function hasPublishedAdmissionProfile(courseId: string): Promise<bo
   }
 }
 
+/** Load the published profile that activates the applicant workflow for a course. */
+export async function getPublishedAdmissionProfileForCourse(courseId: string): Promise<
+  { ok: true; profile: AdmissionProfile } | { ok: false; error: string; missing?: boolean }
+> {
+  try {
+    const { data, error } = await db()
+      .from('course_admission_profiles')
+      .select('*')
+      .eq('course_id', courseId)
+      .eq('status', 'published')
+      .maybeSingle()
+
+    if (error) {
+      if (isMissingAdmissionSchemaError(error.message)) {
+        return { ok: false, error: SCHEMA_HINT, missing: true }
+      }
+      return { ok: false, error: error.message }
+    }
+    if (!data || !profileActivatesAdmissionWorkflow(data.status as string)) {
+      return { ok: false, error: 'No published admission profile for this course.', missing: true }
+    }
+
+    const children = await loadChildren(String(data.id))
+    return {
+      ok: true,
+      profile: mapProfile(
+        data as Record<string, unknown>,
+        children.competencies,
+        children.evidence,
+        children.outcomes
+      ),
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to load published admission profile'
+    if (isMissingAdmissionSchemaError(message)) {
+      return { ok: false, error: SCHEMA_HINT, missing: true }
+    }
+    return { ok: false, error: message }
+  }
+}
+
+/** Batch helper for catalogue: course IDs that have an active published admission profile. */
+export async function listPublishedAdmissionProfileCourseIds(
+  courseIds: string[]
+): Promise<Set<string>> {
+  const ids = [...new Set(courseIds.map((id) => id.trim()).filter(Boolean))]
+  if (ids.length === 0) return new Set()
+  try {
+    const { data, error } = await db()
+      .from('course_admission_profiles')
+      .select('course_id, status')
+      .in('course_id', ids)
+      .eq('status', 'published')
+    if (error) {
+      if (isMissingAdmissionSchemaError(error.message)) return new Set()
+      throw new Error(error.message)
+    }
+    return new Set(
+      (data ?? [])
+        .filter((row) => profileActivatesAdmissionWorkflow(row.status as string))
+        .map((row) => String(row.course_id))
+    )
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (isMissingAdmissionSchemaError(message)) return new Set()
+    throw error
+  }
+}
+
 export async function listAdmissionProfiles(): Promise<{
   ok: true
   profiles: AdmissionProfileListItem[]

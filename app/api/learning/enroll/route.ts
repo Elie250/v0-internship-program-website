@@ -12,6 +12,7 @@ import {
   sendEnrollmentAdmittedEmail,
   sendPaymentSubmittedToAdmin,
 } from '@/lib/email/notifications'
+import { hasPublishedAdmissionProfile } from '@/lib/admissions/profiles'
 
 type SessionUser = {
   id: string
@@ -86,6 +87,20 @@ export async function POST(request: Request) {
 
     if (courseError || !course) {
       return NextResponse.json({ error: 'Course not found or not open for enrollment' }, { status: 404 })
+    }
+
+    // Profile-gated courses: applicants must complete academic application first (P2).
+    // Payment/enrol handoff after academic decision is P4 — block direct enrol until then.
+    if (await hasPublishedAdmissionProfile(courseId)) {
+      return NextResponse.json(
+        {
+          error:
+            'This programme requires a structured admission application before enrolment or payment. Complete the application first.',
+          code: 'ADMISSION_APPLICATION_REQUIRED',
+          applyHref: `/student/courses/${courseId}/apply`,
+        },
+        { status: 409 }
+      )
     }
 
     const { rows: packageRows, missingTable } = await loadCoursePackageRows(courseId)

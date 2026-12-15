@@ -12,6 +12,7 @@ import { loadActivePackagesForPublishedCourse } from '@/lib/admin/course-package
 import { cataloguePriceLabel } from '@/lib/enrollment/packages'
 import { COHORT_FULL_MESSAGE, isCohortFull } from '@/lib/enrollment/seats'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { getPublishedAdmissionProfileForCourse } from '@/lib/admissions/profiles'
 
 export default async function StudentCourseEnrollPage({
   params,
@@ -36,6 +37,11 @@ export default async function StudentCourseEnrollPage({
   const portal = await getStudentPortalData()
   if (!portal.success) {
     redirect('/auth/login')
+  }
+
+  const publishedProfile = await getPublishedAdmissionProfileForCourse(courseId)
+  if (publishedProfile.ok) {
+    redirect(`/student/courses/${courseId}/apply`)
   }
 
   const catalogItem = portal.data.catalogCourses.find((c) => c.id === courseId)

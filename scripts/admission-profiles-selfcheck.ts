@@ -116,9 +116,9 @@ test('admin UI and nav wire admission profiles without auto-publish', () => {
   assert.match(section, /admission-profile-management/)
 })
 
-test('enrol route is unchanged and still payment-first for legacy courses', () => {
+test('enrol route remains payment-first for legacy courses and gates published profiles', () => {
   const enroll = readFileSync(join(root, 'app/api/learning/enroll/route.ts'), 'utf8')
-  assert.doesNotMatch(enroll, /admission_profile/)
-  assert.doesNotMatch(enroll, /course_admission/)
+  assert.match(enroll, /hasPublishedAdmissionProfile/)
+  assert.match(enroll, /ADMISSION_APPLICATION_REQUIRED/)
   assert.match(enroll, /payment_pending_review/)
 })
