@@ -379,14 +379,19 @@ export function LessonViewer({
     if (isPdfUrl(url, lesson.content_type)) {
       return (
         <div className="space-y-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <p className="text-sm text-slate-700">
+              Open this PDF to read the lesson. If the preview below stays blank, use the button.
+            </p>
+            <Button asChild size="lg" className="bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy)]/90">
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                Open PDF
+              </a>
+            </Button>
+          </div>
           <div className="aspect-[4/3] rounded-lg overflow-hidden border border-slate-200 bg-white">
             <iframe src={url} title={lesson.title} className="w-full h-full" />
           </div>
-          <Button asChild variant="outline" size="sm" className="text-slate-900 border-slate-300">
-            <a href={url} target="_blank" rel="noopener noreferrer" download>
-              Download / open PDF
-            </a>
-          </Button>
         </div>
       )
     }

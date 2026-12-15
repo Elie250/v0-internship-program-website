@@ -62,8 +62,16 @@ export function CourseClassroomFeed({ courseId }: { courseId: string }) {
   )
   const recordings = sessions.filter((s) => s.recording_url)
 
-  if (!loaded || (announcements.length === 0 && upcoming.length === 0 && recordings.length === 0)) {
-    return null
+  if (!loaded) {
+    return <p className="text-sm text-slate-600">Loading class updates…</p>
+  }
+
+  if (announcements.length === 0 && upcoming.length === 0 && recordings.length === 0) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+        No class sessions or announcements yet. Continue with the lesson above.
+      </div>
+    )
   }
 
   return (
