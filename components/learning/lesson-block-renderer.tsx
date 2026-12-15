@@ -191,14 +191,17 @@ function CheckpointView({
   submitting?: boolean
   onSubmit?: (choiceId: string) => void
 }) {
-  const [choiceId, setChoiceId] = useState(block.choices[0]?.id ?? '')
+  // Never pre-select a choice — a default answer must not count as a pass.
+  const [choiceId, setChoiceId] = useState('')
 
   return (
     <section className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 sm:p-5 space-y-4">
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">Checkpoint</p>
         <p className="text-base font-semibold text-slate-900 leading-7">{block.question}</p>
-        <p className="text-sm text-slate-600">Choose one answer, then check it before continuing.</p>
+        <p className="text-sm text-slate-600">
+          Select an answer yourself, then check it. No option is selected by default.
+        </p>
       </div>
       <fieldset className="space-y-2.5" disabled={passed || !onSubmit || submitting}>
         <legend className="sr-only">Answer choices</legend>
@@ -231,15 +234,19 @@ function CheckpointView({
             <Button
               type="button"
               size="sm"
-              disabled={submitting || !choiceId}
+              disabled={submitting || !choiceId.trim()}
               className="bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy)]/90"
-              onClick={() => onSubmit(choiceId)}
+              onClick={() => {
+                const trimmed = choiceId.trim()
+                if (!trimmed) return
+                onSubmit(trimmed)
+              }}
             >
               {submitting ? 'Checking…' : 'Check answer'}
             </Button>
           ) : (
             <p className="text-sm text-slate-500">
-              Students must answer this question to continue.
+              Students must actively choose an answer to continue.
               {block.gate === 'lesson' ? ' Passing it is also required before the next lesson.' : ''}
             </p>
           )}

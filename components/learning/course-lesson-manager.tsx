@@ -25,6 +25,7 @@ import {
 import { useOptionalLessonEditorGuard } from '@/components/learning/lesson-editor-guard'
 import { UnsavedLessonDialog } from '@/components/learning/unsaved-lesson-dialog'
 import { lessonBlocksToEditor, previewLessonBlocks, type EditorLessonBlock } from '@/lib/learning/lesson-authoring'
+import { canPublishAuthoredLesson } from '@/lib/learning/lesson-authoring-rules'
 import { parseLessonBody } from '@/lib/learning/lesson-blocks'
 import {
   ACTIVITY_KINDS,
@@ -348,6 +349,19 @@ export function CourseLessonManager({ courseId, mode, onFeedback }: CourseLesson
     if (requiresContentUrl(form.content_type as CourseContentType) && !form.content_url.trim()) {
       notify('error', 'Add a URL or upload a file first')
       return false
+    }
+    if (visibility === 'published' && isInteractive) {
+      const publishGate = canPublishAuthoredLesson({
+        title: form.title.trim(),
+        contentType: form.content_type,
+        contentUrl: form.content_url.trim() || null,
+        blockCount: blocks.length,
+        blocks,
+      })
+      if (!publishGate.ok) {
+        notify('error', publishGate.error)
+        return false
+      }
     }
 
     setLoading(true)

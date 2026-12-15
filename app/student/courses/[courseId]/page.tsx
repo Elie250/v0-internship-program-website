@@ -454,14 +454,25 @@ export default function StudentCoursePage() {
                   <span />
                 )}
                 {nextLesson ? (
-                  <Button
-                    type="button"
-                    className="bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy)]/90"
-                    onClick={() => setActiveLessonId(nextLesson.id)}
-                  >
-                    Next lesson
-                    <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
+                  <div className="flex flex-col items-end gap-1">
+                    <Button
+                      type="button"
+                      className="bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy)]/90"
+                      disabled={!activeLesson.completed}
+                      onClick={() => {
+                        if (!activeLesson.completed) return
+                        setActiveLessonId(nextLesson.id)
+                      }}
+                    >
+                      Next lesson
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                    {!activeLesson.completed ? (
+                      <p className="text-xs text-amber-900 text-right max-w-xs">
+                        Complete this lesson and its checkpoint questions before the next session.
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             </>
