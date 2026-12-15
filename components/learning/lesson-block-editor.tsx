@@ -559,8 +559,12 @@ function CheckpointBlockFields({
           value={block.question ?? ''}
           disabled={disabled}
           onChange={(event) => onChange({ question: event.target.value })}
-          placeholder="What must the student understand before continuing?"
+          placeholder="Ask what the student must know after this lesson (do not paste the objective text here)."
         />
+        <p className="text-xs text-slate-500 mt-1">
+          Write questions from the lesson objectives — what the learner must know or do after studying.
+          Show only the question to students; do not write the objective into the checkpoint.
+        </p>
       </div>
       <div className="space-y-2">
         <Label>Answers</Label>
@@ -647,10 +651,14 @@ function CheckpointBlockFields({
               Section — students must pass before seeing the rest of this lesson
             </SelectItem>
             <SelectItem value="lesson">
-              Lesson — students must pass before seeing the rest of this lesson and before the next lesson
+              Lesson — required before completing this lesson and moving to the next lesson
             </SelectItem>
           </SelectContent>
         </Select>
+        <p className="text-xs text-slate-500 mt-1">
+          Publish each interactive lesson with 2 or 3 checkpoints based on lesson objectives.
+          Students must choose an answer — nothing is selected by default.
+        </p>
       </div>
     </div>
   )

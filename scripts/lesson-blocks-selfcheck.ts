@@ -321,9 +321,27 @@ describe('interactive lesson authoring', () => {
     )
     assert.equal(
       canPublishAuthoredLesson({
-        title: 'Ready interactive',
+        title: 'Interactive without objective checks',
         contentType: 'interactive',
         blockCount: 2,
+        blocks: [
+          { type: 'heading' },
+          { type: 'rich_text' },
+        ],
+      }).ok,
+      false
+    )
+    assert.equal(
+      canPublishAuthoredLesson({
+        title: 'Ready interactive',
+        contentType: 'interactive',
+        blockCount: 4,
+        blocks: [
+          { type: 'heading' },
+          { type: 'checkpoint' },
+          { type: 'checkpoint' },
+          { type: 'rich_text' },
+        ],
       }).ok,
       true
     )
@@ -753,7 +771,7 @@ describe('checkpoint blocks', () => {
     ],
     correct_choice_id: 'ch_a',
     hint: 'The symbol looks like a broken line.',
-    gate: 'section',
+    gate: 'lesson',
   }
 
   it('accepts a valid checkpoint and rejects malformed authoring', () => {
@@ -801,6 +819,7 @@ describe('checkpoint blocks', () => {
     assert.equal(student[0]?.type, 'checkpoint')
     if (student[0]?.type !== 'checkpoint') return
     assert.equal(student[0].question, validCheckpoint.question)
+    assert.equal('assesses_objective' in student[0], false)
     assert.deepEqual(
       student[0].choices.map((choice) => choice.id),
       ['ch_a', 'ch_b']
@@ -817,6 +836,10 @@ describe('checkpoint blocks', () => {
     assert.equal(checkpoint?.type, 'checkpoint')
     if (checkpoint?.type !== 'checkpoint') return
 
+    const blank = gradeCheckpointChoice(checkpoint, '')
+    assert.equal(blank.ok, false)
+    const whitespace = gradeCheckpointChoice(checkpoint, '   ')
+    assert.equal(whitespace.ok, false)
     const wrong = gradeCheckpointChoice(checkpoint, 'ch_b')
     assert.deepEqual(wrong, { ok: true, correct: false })
     const invalid = gradeCheckpointChoice(checkpoint, 'ch_z')
@@ -922,10 +945,20 @@ describe('checkpoint blocks', () => {
     const integrity = readSrc('lib/learning/lesson-integrity.ts')
     const published = readSrc('lib/learning/published-lessons.ts')
     const viewer = readSrc('components/student/lesson-viewer.tsx')
+    const renderer = readSrc('components/learning/lesson-block-renderer.tsx')
+    const editor = readSrc('components/learning/lesson-block-editor.tsx')
+    const classroom = readSrc('app/student/courses/[courseId]/page.tsx')
     assert.match(route, /verifyEnrollmentLessonAccess/)
     assert.match(route, /getCurrentUser/)
     assert.match(route, /submitLessonCheckpoint/)
     assert.doesNotMatch(route, /correct_choice_id/)
+    assert.match(renderer, /useState\(''\)/)
+    assert.doesNotMatch(renderer, /useState\(block\.choices\[0\]/)
+    assert.doesNotMatch(renderer, /Objective checked/)
+    assert.match(editor, /what the student must know after/)
+    assert.doesNotMatch(editor, /Lesson objective checked/)
+    assert.match(viewer, /Select an answer before checking/)
+    assert.match(classroom, /disabled=\{!activeLesson\.completed\}/)
     assert.match(progress, /alreadyCompleted: access.existing.completed/)
     assert.match(integrity, /assertLessonCheckpointsPassed/)
     assert.match(published, /projectLessonBlocksForStudent/)

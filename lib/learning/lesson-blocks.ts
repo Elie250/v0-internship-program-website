@@ -259,7 +259,7 @@ export const checkpointBlockSchema = z.object({
   choices: z.array(checkpointChoiceSchema).min(2, 'Add at least two choices').max(8),
   correct_choice_id: z.string().trim().min(1).max(64),
   hint: z.string().trim().min(1, 'A hint is required').max(2000),
-  gate: z.enum(['section', 'lesson']).default('section'),
+  gate: z.enum(['section', 'lesson']).default('lesson'),
 })
 
 export function validateCheckpointSemantics(
@@ -483,7 +483,7 @@ export function createEmptyLessonBlock(type: Phase1BlockType): EditorLessonBlock
         version: 1,
         question: '',
         hint: '',
-        gate: 'section',
+        gate: 'lesson',
         choices: [
           { id: first, text: '' },
           { id: second, text: '' },

@@ -185,6 +185,12 @@ export function LessonViewer({
   }, [])
 
   const submitCheckpoint = async (blockId: string, choiceId: string) => {
+    const trimmed = choiceId.trim()
+    // Default / empty selection must never count as a pass.
+    if (!trimmed) {
+      setCheckpointError('Select an answer before checking.')
+      return
+    }
     setSubmittingCheckpointId(blockId)
     setCheckpointError('')
     try {
@@ -192,11 +198,6 @@ export function LessonViewer({
         const answer = previewCheckpointKey?.[blockId]
         if (!answer) {
           setCheckpointError('Checkpoint answer key is unavailable in preview.')
-          return
-        }
-        const trimmed = choiceId.trim()
-        if (!trimmed) {
-          setCheckpointError('Choose an answer')
           return
         }
         if (trimmed === answer.correctChoiceId) {
@@ -220,7 +221,7 @@ export function LessonViewer({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ courseId, contentId: lesson.id, blockId, choiceId }),
+        body: JSON.stringify({ courseId, contentId: lesson.id, blockId, choiceId: trimmed }),
       })
       const data = await res.json()
       if (!res.ok) {

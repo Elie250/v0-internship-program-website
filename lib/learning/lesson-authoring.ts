@@ -89,5 +89,6 @@ export function validateLessonForPublish(
     contentType: value.contentType,
     contentUrl: value.contentUrl,
     blockCount: value.body.length,
+    blocks: value.body,
   })
 }
