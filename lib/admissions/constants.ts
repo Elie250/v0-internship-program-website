@@ -42,6 +42,46 @@ export const ADMISSION_EVIDENCE_DOCUMENT_TYPES = [
 ] as const
 export type AdmissionEvidenceDocumentType = (typeof ADMISSION_EVIDENCE_DOCUMENT_TYPES)[number]
 
+export const COURSE_APPLICATION_STATUSES = [
+  'draft',
+  'submitted',
+  'under_review',
+  'additional_information_required',
+  'withdrawn',
+  'direct_admission',
+  'conditional_admission',
+  'foundation_route',
+  'not_suitable',
+] as const
+export type CourseApplicationStatus = (typeof COURSE_APPLICATION_STATUSES)[number]
+
+/** Statuses where the applicant may still edit responses / evidence. */
+export const COURSE_APPLICATION_EDITABLE_STATUSES: CourseApplicationStatus[] = [
+  'draft',
+  'additional_information_required',
+]
+
+/** Academic terminal outcomes (review happens in P3; listed for forward compatibility). */
+export const COURSE_APPLICATION_TERMINAL_STATUSES: CourseApplicationStatus[] = [
+  'withdrawn',
+  'direct_admission',
+  'conditional_admission',
+  'foundation_route',
+  'not_suitable',
+]
+
+export const COURSE_APPLICATION_STATUS_LABELS: Record<CourseApplicationStatus, string> = {
+  draft: 'Draft',
+  submitted: 'Submitted',
+  under_review: 'Under review',
+  additional_information_required: 'Additional information required',
+  withdrawn: 'Withdrawn',
+  direct_admission: 'Direct admission',
+  conditional_admission: 'Conditional admission',
+  foundation_route: 'Foundation route',
+  not_suitable: 'Not suitable',
+}
+
 export const ADMISSION_PROFILE_STATUS_LABELS: Record<AdmissionProfileStatus, string> = {
   draft: 'Draft',
   published: 'Published',
@@ -60,13 +100,24 @@ export const ADMISSION_COURSE_LEVEL_LABELS: Record<AdmissionCourseLevel, string>
 export const SCHEMA_HINT =
   'Admission profiles are not ready. Run scripts/108-course-admission-profiles.sql (then optionally scripts/109-plc-admission-profile-draft-seed.sql) in the development database.'
 
+export const APPLICATIONS_SCHEMA_HINT =
+  'Admission applications are not ready. Run scripts/111-course-admission-applications.sql in the development database (after 108–110).'
+
 export function isMissingAdmissionSchemaError(message: string | undefined): boolean {
   if (!message) return false
   return (
     /course_admission_/i.test(message) ||
+    /course_application_/i.test(message) ||
+    /course_applications/i.test(message) ||
     /does not exist/i.test(message) ||
     /schema cache/i.test(message) ||
     /could not find/i.test(message)
+  )
+}
+
+export function isApplicationEditable(status: string | null | undefined): boolean {
+  return COURSE_APPLICATION_EDITABLE_STATUSES.includes(
+    String(status ?? '') as CourseApplicationStatus
   )
 }
 
